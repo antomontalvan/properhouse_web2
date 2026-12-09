@@ -25,7 +25,7 @@ function Rutas() {
       <Route path="turnos" element={<Turnos />} />
       <Route path="login" element={<Login />} />
       <Route path="registro" element={<Registro />} />
-      <Route path="admin" element={<RutaProtegida><soloAdmin /></RutaProtegida>}  />
+      <Route path="admin" element={<RutaProtegida soloAdmin><Admin /></RutaProtegida>}  />
     </Routes>
   );
 }
