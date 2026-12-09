@@ -24,6 +24,7 @@ function Header() {
           <Link to="/turnos">Turnos</Link>
 
           {user && <Link to="/perfil">Mi perfil</Link>}
+          {user?.role === 'admin' && <Link to="/admin">Panel Admin</Link>}
 
           {user ? (
             <>

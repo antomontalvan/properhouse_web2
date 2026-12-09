@@ -10,6 +10,7 @@ import Perfil from './rutas/Perfil';
 import Turnos from './rutas/Turnos';
 import Login from './rutas/Login';
 import Registro from './rutas/Registro';
+import Admin from './rutas/Admin';
 
 function Rutas() {
   return (
@@ -24,6 +25,7 @@ function Rutas() {
       <Route path="turnos" element={<Turnos />} />
       <Route path="login" element={<Login />} />
       <Route path="registro" element={<Registro />} />
+      <Route path="admin" element={<RutaProtegida><soloAdmin /></RutaProtegida>}  />
     </Routes>
   );
 }
