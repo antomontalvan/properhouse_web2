@@ -7,10 +7,12 @@ function Admin() {
   // Sacamos el token del store de Redux (lo guardó el login)
   const { token } = useSelector((state) => state.auth);
 
-  // Los tres estados de cualquier pedido al servidor
+  // Estados
   const [usuarios, setUsuarios] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+  const [categorias, setCategorias] = useState([]);
+  const [nuevaCategoria, setNuevaCategoria] = useState('');
 
   // Se ejecuta al entrar a la página (y si cambia el token)
   useEffect(() => {
@@ -20,6 +22,8 @@ function Admin() {
           headers: { Authorization: `Bearer ${token}` }, // sin esto el server responde 401
         });
         setUsuarios(response.data); // el array de usuarios que devuelve el backend
+        const resCat = await axios.get(`${API}/categories`);
+        setCategorias(resCat.data);
       } catch (err) {
         // Si el server mandó un mensaje de error lo mostramos; si no, uno genérico
         setError(err.response?.data?.error || 'No se pudieron cargar los usuarios');
@@ -29,6 +33,65 @@ function Admin() {
     };
     cargar();
   }, [token]);
+
+
+  const eliminarUsuario = async (id) => {
+  // Pedimos confirmación: borrar no se puede deshacer
+  if (!window.confirm('¿Seguro que querés eliminar este usuario?')) return;
+
+  try {
+    await axios.delete(`${API}/admin/users/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    // Sacamos al usuario de la lista sin volver a pedirla al servidor
+    setUsuarios(usuarios.filter((u) => u.id !== id));
+  } catch (err) {
+    alert(err.response?.data?.error || 'No se pudo eliminar el usuario');
+  }
+};
+
+  const cambiarRol = async (usuario, nuevoRol) => {
+    try {
+      // El PATCH del backend exige name, email, username y role:
+      // mandamos los datos del usuario con el rol nuevo
+      await axios.patch(
+        `${API}/admin/users/${usuario.id}`,
+        { name: usuario.name, email: usuario.email, username: usuario.username, role: nuevoRol },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      // Reemplazamos solo ese usuario en la lista
+      setUsuarios(usuarios.map((u) => (u.id === usuario.id ? { ...u, role: nuevoRol } : u)));
+    } catch (err) {
+      alert(err.response?.data?.error || 'No se pudo cambiar el rol');
+    }
+  };
+
+  const crearCategoria = async (e) => {
+    e.preventDefault(); // evita que el form recargue la página
+    try {
+      const res = await axios.post(
+        `${API}/admin/categories`,
+        { name: nuevaCategoria },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setCategorias([...categorias, { id: res.data.id, name: nuevaCategoria.trim() }]);
+      setNuevaCategoria(''); // limpiamos el input
+    } catch (err) {
+      alert(err.response?.data?.error || 'No se pudo crear la categoría');
+    }
+  };
+
+  const eliminarCategoria = async (id) => {
+    if (!window.confirm('¿Eliminar esta categoría?')) return;
+    try {
+      await axios.delete(`${API}/admin/categories/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setCategorias(categorias.filter((c) => c.id !== id));
+    } catch (err) {
+      alert(err.response?.data?.error || 'No se pudo eliminar la categoría');
+    }
+  };
 
   // Mostrarlo. Primero los casos "especiales" y después la tabla
   if (cargando) return <p>Cargando...</p>;
@@ -46,6 +109,7 @@ function Admin() {
             <th>Email</th>
             <th>Usuario</th>
             <th>Rol</th>
+            <th>Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -53,12 +117,35 @@ function Admin() {
             <tr key={u.id}>
               <td>{u.name}</td>
               <td>{u.email}</td>
-              <td>@{u.username}</td>
-              <td>{u.role}</td>
+              <td>{u.username}</td>
+              <td>
+                <select value={u.role} onChange={(e) => cambiarRol(u, e.target.value)}>
+                  <option value="client">Cliente</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </td>
+              <td><button onClick={() => eliminarUsuario(u.id)}>Eliminar</button></td>
             </tr>
           ))}
         </tbody>
       </table>
+
+      <h2>Categorías</h2>
+      <form onSubmit={crearCategoria}>
+        <input
+          value={nuevaCategoria}
+          onChange={(e) => setNuevaCategoria(e.target.value)}
+          placeholder="Nueva categoría"
+        />
+        <button type="submit">Agregar</button>
+      </form>
+      <ul>
+        {categorias.map((c) => (
+          <li key={c.id}>
+            {c.name} <button onClick={() => eliminarCategoria(c.id)}>Eliminar</button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
