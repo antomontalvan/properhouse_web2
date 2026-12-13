@@ -13,6 +13,7 @@ function Admin() {
   const [error, setError] = useState(null);
   const [categorias, setCategorias] = useState([]);
   const [nuevaCategoria, setNuevaCategoria] = useState('');
+  const [posts, setPosts] = useState([]);
 
   // Se ejecuta al entrar a la página (y si cambia el token)
   useEffect(() => {
@@ -24,6 +25,8 @@ function Admin() {
         setUsuarios(response.data); // el array de usuarios que devuelve el backend
         const resCat = await axios.get(`${API}/categories`);
         setCategorias(resCat.data);
+        const resPosts = await axios.get(`${API}/posts`);
+        setPosts(resPosts.data);
       } catch (err) {
         // Si el server mandó un mensaje de error lo mostramos; si no, uno genérico
         setError(err.response?.data?.error || 'No se pudieron cargar los usuarios');
@@ -93,6 +96,18 @@ function Admin() {
     }
   };
 
+  const eliminarPost = async (id) => {
+    if (!window.confirm('¿Eliminar esta publicación?')) return;
+    try {
+      await axios.delete(`${API}/posts/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setPosts(posts.filter((p) => p.id !== id));
+    } catch (err) {
+      alert(err.response?.data?.error || 'No se pudo eliminar la publicación');
+    }
+  };
+
   // Mostrarlo. Primero los casos "especiales" y después la tabla
   if (cargando) return <p>Cargando...</p>;
   if (error) return <p>{error}</p>;
@@ -143,6 +158,16 @@ function Admin() {
         {categorias.map((c) => (
           <li key={c.id}>
             {c.name} <button onClick={() => eliminarCategoria(c.id)}>Eliminar</button>
+          </li>
+        ))}
+      </ul>
+
+      <h2>Publicaciones</h2>
+      <ul>
+        {posts.map((p) => (
+          <li key={p.id}>
+            {p.title} — {p.autor} ({p.username})
+            <button onClick={() => eliminarPost(p.id)}>Eliminar</button>
           </li>
         ))}
       </ul>
