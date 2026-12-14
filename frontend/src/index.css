@@ -1,3 +1,9 @@
+/* =========================================================
+   PROPER HOUSE — estilos globales
+   Orden: variables → base → componentes compartidos → secciones
+   → un único bloque responsive al final (brandbook: breakpoint 768px)
+   ========================================================= */
+
 :root {
   /* Colores del brandbook */
   --paper: #ffffff;
@@ -10,6 +16,8 @@
   --bone: #f4f0e8;
   --sand: #e3d9c8;
   --clay: #a8957a;
+  --naranja: #ff4433;              /* botón Reservá */
+  --naranja-hover: #e63a2a;
 
   /* Tipografías */
   --font-sans: 'Inter Tight', Arial, sans-serif;
@@ -19,6 +27,7 @@
   --font-marker: 'Permanent Marker', cursive;
 }
 
+/* ---------- Base ---------- */
 * {
   box-sizing: border-box;
 }
@@ -30,39 +39,83 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.6;
+  overflow-x: hidden;              /* evita scroll horizontal por las secciones de 100vw */
 }
 
-.pagina {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 64px 32px;
-}
-
-.marca {
-  font-family: var(--font-brand);
-  font-weight: 700;
-  font-size: clamp(56px, 12vw, 176px);
-  line-height: 0.86;
-  letter-spacing: -0.035em;
-  margin: 0;
-}
-
-.etiqueta {
+/* Texto "técnico" del brandbook: IBM Plex Mono en MAYÚSCULAS con tracking.
+   Se define una sola vez acá y cada clase agrega solo lo que cambia (tamaño, color). */
+.etiqueta,
+.hero-datos,
+.tira,
+.header-menu a,
+.header-link,
+.header-usuario,
+.boton,
+.chip,
+.volver,
+.post-meta,
+.comentario-meta,
+.footer-pie,
+label {
   font-family: var(--font-mono);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+/* Tipografía de marca (Helvetica bold) */
+.marca,
+.header-marca,
+.footer-marca {
+  font-family: var(--font-brand);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+/* ---------- Layout ---------- */
+.pagina {
+  max-width: 1440px;
+  min-height: 60vh;
+  margin: 0 auto;
+  padding: 64px 32px;
+}
+
+/* Sección que se sale de .pagina y ocupa todo el ancho de la pantalla (hero y cultura) */
+.ancho-completo {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+}
+
+/* ---------- Textos ---------- */
+.marca {
+  font-size: clamp(56px, 12vw, 176px);
+  line-height: 0.86;
+  margin: 0;
+}
+
+.etiqueta {
   color: var(--stone-600);
+}
+
+.titulo {
+  font-size: clamp(32px, 5vw, 56px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.05;               /* brandbook: títulos con interlineado apretado */
+  margin: 0;
+}
+
+.subtitulo {
+  margin: 40px 0 16px;
+  font-size: 20px;
+  font-weight: 500;
 }
 
 /* ---------- Tira + Header ---------- */
 .tira {
   background: var(--ink);
   color: var(--paper);
-  font-family: var(--font-mono);
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   text-align: center;
   padding: 8px 16px;
 }
@@ -81,10 +134,7 @@ body {
 }
 
 .header-marca {
-  font-family: var(--font-brand);
-  font-weight: 700;
   font-size: 20px;
-  letter-spacing: -0.035em;
   color: var(--ink);
   text-decoration: none;
 }
@@ -94,29 +144,44 @@ body {
   gap: 24px;
 }
 
-.header-menu a {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+.header-acciones {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* Links de texto del header (menú, Ingresar, Salir) */
+.header-menu a,
+.header-link {
   color: var(--ink);
   text-decoration: none;
 }
 
-.header-menu a:hover {
+.header-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;                        /* espacio entre el ícono y "Ingresar" */
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.header-menu a:hover,
+.header-link:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-/* ---------- Botón ---------- */
+.header-usuario {
+  color: var(--stone-600);
+}
+
+/* ---------- Botones ---------- */
 .boton {
   display: inline-block;
   background: var(--ink);
   color: var(--paper);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   padding: 12px 20px;
   border: 0;
   border-radius: 999px;
@@ -128,104 +193,64 @@ body {
   background: var(--ink-soft);
 }
 
-/* ---------- Páginas ---------- */
-.pagina {
-  min-height: 60vh;
+.boton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-.titulo {
-  font-size: clamp(32px, 5vw, 56px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-/* ---------- Footer ---------- */
-.footer {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 64px 32px 32px;
-}
-
-.footer-fila {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  padding-bottom: 24px;
-  border-bottom: 1px solid var(--stone-200);
-}
-
-.footer-marca {
-  font-family: var(--font-brand);
-  font-weight: 700;
-  font-size: 30px;
-  line-height: 0.9;
-  letter-spacing: -0.035em;
-}
-
-.footer-frase {
-  margin: 0;
-  font-size: 14px;
-  text-align: right;
-  color: var(--stone-600);
-}
-
-.footer-pie {
-  display: flex;
-  justify-content: space-between;
-  padding-top: 16px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--stone-600);
-}
-
-/* ---------- Header: sesión ---------- */
-.header-usuario {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--stone-600);
-}
-
-.header-menu button {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+.boton-borde {
+  background: var(--paper);
   color: var(--ink);
+  border: 1px solid var(--ink);
 }
 
-.header-menu button:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.boton-borde:hover {
+  background: var(--stone-100);
+}
+
+/* Dos clases juntas: más especificidad que .boton, así el naranja siempre gana */
+.boton.boton-reserva {
+  background: var(--naranja);
+}
+
+.boton.boton-reserva:hover {
+  background: var(--naranja-hover);
+}
+
+.titulo + .boton {
+  margin-top: 16px;
+}
+
+/* ---------- Chips (filtros, pestañas, horarios) ---------- */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0 32px;
+}
+
+.chip {
+  padding: 10px 16px;
+  border: 1px solid var(--stone-200);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--ink);
+}
+
+.chip-activo {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 
 /* ---------- Formularios ---------- */
-.form-caja {
-  max-width: 420px;
-  margin: 0 auto;
-}
-
-.form-caja form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 24px;
-}
-
 label {
-  font-family: var(--font-mono);
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--stone-600);
   margin-top: 8px;
 }
@@ -234,10 +259,10 @@ input,
 textarea,
 select {
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 16px;                 /* brandbook: inputs con texto de 16px */
   padding: 12px;
   border: 1px solid var(--stone-200);
-  border-radius: 4px;
+  border-radius: 4px;              /* brandbook: inputs 4px */
   background: var(--paper);
   color: var(--ink);
 }
@@ -249,14 +274,43 @@ select:focus {
   outline-offset: 1px;
 }
 
+input[type='file'] {
+  padding: 10px;
+  font-size: 14px;
+}
+
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  accent-color: var(--ink);
+}
+
+/* Formularios en columna: login, registro, nueva/editar publicación y comentario */
+.form-caja form,
+.detalle form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-caja {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.form-caja form {
+  margin-top: 24px;
+}
+
 .form-caja .boton {
   margin-top: 16px;
   padding: 14px 20px;
 }
 
-.boton:disabled {
-  opacity: 0.5;
-  cursor: wait;
+.detalle form .boton {
+  align-self: flex-start;
+  margin-top: 8px;
 }
 
 .mensaje-error {
@@ -276,66 +330,58 @@ select:focus {
   color: var(--ink);
 }
 
+.vista-previa {
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  margin-top: 8px;
+  background: var(--stone-100);
+}
+
 /* ---------- Community ---------- */
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 24px 0 32px;
-}
-
-.chip {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  padding: 10px 16px;
-  border: 1px solid var(--stone-200);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.chip:hover {
-  border-color: var(--ink);
-}
-
-.chip-activo {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
-}
-
 .grilla-posts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 24px;
 }
 
-.post-imagen {
+.post-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Fotos en B/N con color al pasar el mouse (brandbook, punto 8) */
+.post-imagen,
+.staff-card img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 5;
   object-fit: cover;
   background: var(--stone-100);
   filter: grayscale(1);
   transition: filter 0.3s;
 }
 
-.post-card:hover .post-imagen {
+.post-imagen {
+  aspect-ratio: 4 / 5;
+}
+
+.post-card:hover .post-imagen,
+.staff-card img:hover {
   filter: none;
 }
 
-.post-meta {
+/* Metadatos en mono: una fila con dos extremos */
+.post-meta,
+.comentario-meta {
   display: flex;
   justify-content: space-between;
-  margin-top: 12px;
-  font-family: var(--font-mono);
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--stone-600);
+}
+
+.post-meta {
+  margin-top: 12px;
 }
 
 .post-titulo {
@@ -351,27 +397,10 @@ select:focus {
   color: var(--stone-600);
 }
 
-@media (max-width: 768px) {
-  .grilla-posts {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- Tarjeta clickeable ---------- */
-.post-card {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
 /* ---------- Detalle de publicación ---------- */
 .volver {
   display: inline-block;
   margin-bottom: 24px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--ink);
 }
 
@@ -389,10 +418,11 @@ select:focus {
   background: var(--stone-100);
 }
 
-.subtitulo {
-  margin: 40px 0 16px;
-  font-size: 20px;
-  font-weight: 500;
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
 }
 
 .comentarios {
@@ -408,68 +438,6 @@ select:focus {
 
 .comentarios p {
   margin: 4px 0 0;
-}
-
-.comentario-meta {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--stone-600);
-}
-
-.detalle form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.detalle form .boton {
-  align-self: flex-start;
-  margin-top: 8px;
-}
-
-@media (max-width: 768px) {
-  .detalle {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-}
-
-.vista-previa {
-  max-width: 100%;
-  max-height: 320px;
-  object-fit: contain;
-  margin-top: 8px;
-  background: var(--stone-100);
-}
-
-input[type='file'] {
-  padding: 10px;
-  font-size: 14px;
-}
-
-.titulo + .boton {
-  margin-top: 16px;
-}
-
-.acciones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.boton-borde {
-  background: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--ink);
-}
-
-.boton-borde:hover {
-  background: var(--stone-100);
 }
 
 /* ---------- Compartir ---------- */
@@ -501,6 +469,7 @@ input[type='file'] {
   padding: 0;
 }
 
+/* Es un label, pero acá no queremos el estilo mono de los labels de formulario */
 .usuario-fila {
   display: flex;
   align-items: center;
@@ -519,19 +488,174 @@ input[type='file'] {
   color: var(--stone-600);
 }
 
-input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  accent-color: var(--ink);
-}
-
 .compartir-mensaje {
   margin: 0;
   font-size: 14px;
 }
 
-/* ---------- Celular (un solo breakpoint: 768px) ---------- */
+/* ---------- Home ---------- */
+.hero {
+  position: relative;              /* para ubicar "since 2019" encima de la foto */
+  margin-top: -64px;               /* compensa el padding de arriba de .pagina */
+}
+
+.hero-imagen {
+  display: block;                  /* saca el espacio que deja abajo una img "en línea" */
+  width: 100%;
+  height: auto;                    /* mantiene la proporción: no se recorta ni se deforma */
+}
+
+.hero-since {
+  position: absolute;
+  left: 4%;
+  bottom: 22%;
+  margin: 0;
+  font-family: var(--font-marker);
+  font-size: clamp(28px, 3vw, 48px);
+  line-height: 1;
+  color: var(--ink);
+}
+
+/* Logo PH negro en la esquina inferior derecha de la foto */
+.hero-logo {
+  position: absolute;
+  right: 4%;
+  bottom: 10%;
+  height: clamp(56px, 7vw, 120px);
+  width: auto;
+}
+
+/* Fila de datos debajo del hero: tres etiquetas repartidas a lo ancho */
+.hero-datos {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  color: var(--stone-600);
+}
+
+.home-intro {
+  display: grid;
+  grid-template-columns: 1fr auto;  /* texto a la izquierda, botones a la derecha */
+  gap: 32px;
+  align-items: end;
+  margin-top: 48px;
+}
+
+.home-intro .titulo {
+  font-size: clamp(28px, 3vw, 40px);
+}
+
+.home-bajada {
+  max-width: 60ch;                  /* brandbook: máximo 60 caracteres por línea */
+  margin: 12px 0 0;
+  font-size: 18px;
+  color: var(--stone-600);
+}
+
+.home-botones {
+  display: flex;
+  gap: 12px;
+}
+
+.home-botones .boton {
+  padding: 16px 28px;
+}
+
+.home-seccion {
+  margin-top: 96px;
+}
+
+.lista-servicios {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.lista-servicios li {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.servicio-nombre {
+  font-size: 20px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.servicio-desc {
+  font-size: 14px;
+  color: var(--stone-600);
+}
+
+.grilla-staff {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.staff-card img {
+  aspect-ratio: 3 / 4;
+}
+
+.cultura {
+  margin-top: 96px;
+  margin-bottom: -64px;            /* pega la sección al footer (compensa el padding de .pagina) */
+  padding: 160px 32px;
+  color: var(--paper);
+  background-color: var(--ink);    /* si la imagen no carga, queda negro */
+  background-size: cover;
+  background-position: center;
+  /* velo negro semitransparente encima de la foto para que el texto blanco se lea */
+  box-shadow: inset 0 0 0 100vmax rgba(11, 11, 11, 0.55);
+}
+
+.cultura .marca {
+  font-size: clamp(40px, 8vw, 104px);
+}
+
+/* ---------- Footer ---------- */
+.footer {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 64px 32px 32px;
+}
+
+.footer-fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.footer-marca {
+  font-size: 30px;
+  line-height: 0.9;
+}
+
+.footer-frase {
+  margin: 0;
+  font-size: 14px;
+  text-align: right;
+  color: var(--stone-600);
+}
+
+.footer-pie {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 16px;
+  font-size: 11px;
+  color: var(--stone-600);
+}
+
+/* =========================================================
+   Celular: un solo breakpoint (768px), todo junto acá
+   ========================================================= */
 @media (max-width: 768px) {
   .pagina {
     padding: 32px 16px;
@@ -549,6 +673,56 @@ input[type='checkbox'] {
     width: 100%;
     overflow-x: auto;
     gap: 16px;
+  }
+
+  /* Todo pasa a una columna */
+  .grilla-posts,
+  .detalle,
+  .home-intro,
+  .lista-servicios li,
+  .grilla-staff {
+    grid-template-columns: 1fr;
+  }
+
+  .detalle {
+    gap: 24px;
+  }
+
+  .hero {
+    margin-top: -32px;
+  }
+
+  .hero-since {
+    bottom: 6%;
+    font-size: 20px;
+  }
+
+  .hero-datos {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* brandbook: en celular los botones van a ancho completo */
+  .home-botones {
+    flex-direction: column;
+  }
+
+  .home-botones .boton {
+    text-align: center;
+  }
+
+  .home-intro {
+    margin-top: 24px;
+  }
+
+  .home-seccion,
+  .cultura {
+    margin-top: 64px;
+  }
+
+  .cultura {
+    margin-bottom: -32px;
+    padding: 96px 16px;
   }
 
   .footer {

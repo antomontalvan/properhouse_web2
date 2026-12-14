@@ -57,6 +57,7 @@ El sistema tiene dos partes, como pide el enunciado:
 | axios | Pedidos HTTP al backend | https://axios-http.com |
 | react-router-dom | Navegación entre páginas | https://reactrouter.com |
 | jwt-decode | Leer los datos del token en el frontend | https://www.npmjs.com/package/jwt-decode |
+| Google Fonts | Tipografías Inter Tight, IBM Plex Mono, Anton y Permanent Marker (definidas en el brandbook) | https://fonts.google.com |
 
 
 ## 4. Manual de instalación
