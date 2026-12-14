@@ -1322,28 +1322,54 @@ function calcularHorariosLibres(fecha, duracion, ocupados) {
   return libres;
 }
 
-// --- TURNOS: horarios disponibles de un barbero para un servicio en una fecha (público) ---
+// El servicio es OPCIONAL al reservar. Si no viene (o viene vacío) queda en null
+// y el turno ocupa DURACION_SIN_SERVICIO minutos.
+const DURACION_SIN_SERVICIO = 30;
+
+function leerServicio(valor) {
+  if (valor === undefined || valor === null || valor === '') {
+    return null;
+  }
+  return Number(valor);
+}
+
+// Busca cuánto dura el servicio. Llama a listo(status, error, duracion).
+function buscarDuracion(serviceId, listo) {
+  if (serviceId === null) {
+    return listo(200, null, DURACION_SIN_SERVICIO);
+  }
+  connection.query('SELECT duration FROM services WHERE id = ?', [serviceId], (error, servicios) => {
+    if (error) {
+      return listo(500, 'Error del servidor', null);
+    }
+    if (servicios.length === 0) {
+      return listo(404, 'Servicio no encontrado', null);
+    }
+    listo(200, null, servicios[0].duration);
+  });
+}
+
+// --- TURNOS: horarios disponibles de un barbero en una fecha (público). service_id es opcional ---
 app.get('/appointments/availability', (req, res) => {
   const barberId = Number(req.query.barber_id);
-  const serviceId = Number(req.query.service_id);
+  const serviceId = leerServicio(req.query.service_id);
   const fecha = req.query.date;
 
-  if (!Number.isInteger(barberId) || !Number.isInteger(serviceId)) {
-    return res.status(400).json({ error: 'Elegí un barbero y un servicio' });
+  if (!Number.isInteger(barberId)) {
+    return res.status(400).json({ error: 'Elegí un barbero' });
+  }
+  if (serviceId !== null && !Number.isInteger(serviceId)) {
+    return res.status(400).json({ error: 'Servicio inválido' });
   }
   const errorFecha = validarFechaTurno(fecha);
   if (errorFecha) {
     return res.status(400).json({ error: errorFecha });
   }
 
-  connection.query('SELECT duration FROM services WHERE id = ?', [serviceId], (error, servicios) => {
-    if (error) {
-      return res.status(500).json({ error: 'Error del servidor' });
+  buscarDuracion(serviceId, (status, errorServicio, duracion) => {
+    if (errorServicio) {
+      return res.status(status).json({ error: errorServicio });
     }
-    if (servicios.length === 0) {
-      return res.status(404).json({ error: 'Servicio no encontrado' });
-    }
-    const duracion = servicios[0].duration;
 
     connection.query('SELECT id FROM barbers WHERE id = ?', [barberId], (errorB, barberos) => {
       if (errorB) {
@@ -1354,12 +1380,12 @@ app.get('/appointments/availability', (req, res) => {
       }
 
       const sql = `
-        SELECT a.appointment_time AS hora, s.duration
+        SELECT a.appointment_time AS hora, IFNULL(s.duration, ?) AS duration
         FROM appointments a
-        JOIN services s ON s.id = a.service_id
+        LEFT JOIN services s ON s.id = a.service_id
         WHERE a.barber_id = ? AND a.appointment_date = ? AND a.status <> 'cancelled'
       `;
-      connection.query(sql, [barberId, fecha], (errorT, turnos) => {
+      connection.query(sql, [DURACION_SIN_SERVICIO, barberId, fecha], (errorT, turnos) => {
         if (errorT) {
           return res.status(500).json({ error: 'Error del servidor' });
         }
@@ -1376,11 +1402,14 @@ app.get('/appointments/availability', (req, res) => {
 // --- TURNOS: reservar un turno (requiere login) ---
 app.post('/appointments', verificarToken, (req, res) => {
   const barberId = Number(req.body.barber_id);
-  const serviceId = Number(req.body.service_id);
+  const serviceId = leerServicio(req.body.service_id); // opcional: puede quedar en null
   const { sede, date, time } = req.body;
 
-  if (!Number.isInteger(barberId) || !Number.isInteger(serviceId)) {
-    return res.status(400).json({ error: 'Elegí un barbero y un servicio' });
+  if (!Number.isInteger(barberId)) {
+    return res.status(400).json({ error: 'Elegí un barbero' });
+  }
+  if (serviceId !== null && !Number.isInteger(serviceId)) {
+    return res.status(400).json({ error: 'Servicio inválido' });
   }
   if (SEDES_VALIDAS.indexOf(sede) === -1) {
     return res.status(400).json({ error: 'Sede inválida' });
@@ -1401,14 +1430,10 @@ app.post('/appointments', verificarToken, (req, res) => {
     return res.status(400).json({ error: 'Ese horario ya pasó' });
   }
 
-  connection.query('SELECT duration FROM services WHERE id = ?', [serviceId], (error, servicios) => {
-    if (error) {
-      return res.status(500).json({ error: 'Error del servidor' });
+  buscarDuracion(serviceId, (status, errorServicio, duracion) => {
+    if (errorServicio) {
+      return res.status(status).json({ error: errorServicio });
     }
-    if (servicios.length === 0) {
-      return res.status(404).json({ error: 'Servicio no encontrado' });
-    }
-    const duracion = servicios[0].duration;
     if (inicio + duracion > CIERRE) {
       return res.status(400).json({ error: 'El servicio terminaría después del cierre (20:00)' });
     }
@@ -1429,14 +1454,17 @@ app.post('/appointments', verificarToken, (req, res) => {
         FROM DUAL
         WHERE NOT EXISTS (
           SELECT 1 FROM appointments a
-          JOIN services s ON s.id = a.service_id
+          LEFT JOIN services s ON s.id = a.service_id
           WHERE a.barber_id = ? AND a.appointment_date = ?
             AND a.status <> 'cancelled'
             AND a.appointment_time < ADDTIME(?, SEC_TO_TIME(? * 60))
-            AND ADDTIME(a.appointment_time, SEC_TO_TIME(s.duration * 60)) > ?
+            AND ADDTIME(a.appointment_time, SEC_TO_TIME(IFNULL(s.duration, ?) * 60)) > ?
         )
       `;
-      const valores = [req.usuario.id, barberId, serviceId, sede, date, hora, barberId, date, hora, duracion, hora];
+      const valores = [
+        req.usuario.id, barberId, serviceId, sede, date, hora,
+        barberId, date, hora, duracion, DURACION_SIN_SERVICIO, hora,
+      ];
 
       connection.query(sql, valores, (errorIns, resultado) => {
         if (errorIns) {
@@ -1459,10 +1487,10 @@ app.get('/appointments/mine', verificarToken, (req, res) => {
            TIME_FORMAT(a.appointment_time, '%H:%i') AS appointment_time,
            a.status, a.created_at,
            b.id AS barber_id, b.name AS barber,
-           s.id AS service_id, s.name AS service, s.price, s.duration
+           s.id AS service_id, IFNULL(s.name, 'Sin servicio elegido') AS service, s.price, s.duration
     FROM appointments a
     JOIN barbers b ON b.id = a.barber_id
-    JOIN services s ON s.id = a.service_id
+    LEFT JOIN services s ON s.id = a.service_id
     WHERE a.user_id = ?
     ORDER BY a.appointment_date DESC, a.appointment_time DESC
   `;
@@ -1520,11 +1548,11 @@ const SQL_TURNOS_ADMIN = `
          a.status,
          u.id AS user_id, u.name AS cliente, u.email,
          b.id AS barber_id, b.name AS barber,
-         s.id AS service_id, s.name AS service, s.price, s.duration
+         s.id AS service_id, IFNULL(s.name, 'Sin servicio elegido') AS service, s.price, s.duration
   FROM appointments a
   JOIN users u ON u.id = a.user_id
   JOIN barbers b ON b.id = a.barber_id
-  JOIN services s ON s.id = a.service_id
+  LEFT JOIN services s ON s.id = a.service_id
 `;
 
 // Arma el WHERE a partir de los filtros opcionales: ?date= &status= &sede= &barber_id=
@@ -1612,7 +1640,7 @@ app.get('/admin/appointments/export.csv', verificarToken, verificarAdmin, (req, 
     rows.forEach((t) => {
       lineas.push([
         t.id, t.appointment_date, t.appointment_time, t.sede, t.status, t.cliente, t.email,
-        t.barber, t.service, String(t.price).replace('.', ','), t.duration,
+        t.barber, t.service, t.price === null ? '' : String(t.price).replace('.', ','), t.duration,
       ].map(csvCelda).join(';'));
     });
 
