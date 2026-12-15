@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { login, limpiarErrores } from '../store/slices/authSlice';
+import { API } from '../config';
 
 function Login() {
   const [email, setEmail] = useState('');
@@ -29,27 +30,32 @@ function Login() {
   };
 
   return (
-    <section className="form-caja">
-      <h1 className="titulo">Ingresar</h1>
+    // Dos columnas: la foto a la izquierda y el formulario a la derecha (en celular, solo el formulario)
+    <div className="acceso">
+      <img className="acceso-foto" src={`${API}/images/silla-proper.png`} alt="Silla de barbero de Proper House" />
 
-      <form onSubmit={enviar}>
-        <label>Email</label>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      <section className="form-caja">
+        <h1 className="titulo">Ingresar</h1>
 
-        <label>Contraseña</label>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <form onSubmit={enviar}>
+          <label>Email</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
 
-        {error && <p className="mensaje-error">{error}</p>}
+          <label>Contraseña</label>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
 
-        <button className="boton" type="submit" disabled={status === 'loading'}>
-          {status === 'loading' ? 'Ingresando...' : 'Ingresar'}
-        </button>
-      </form>
+          {error && <p className="mensaje-error">{error}</p>}
 
-      <p className="form-pie">
-        ¿No tenés cuenta? <Link to="/registro">Registrate</Link>
-      </p>
-    </section>
+          <button className="boton" type="submit" disabled={status === 'loading'}>
+            {status === 'loading' ? 'Ingresando...' : 'Ingresar'}
+          </button>
+        </form>
+
+        <p className="form-pie">
+          ¿No tenés cuenta? <Link to="/registro">Registrate</Link>
+        </p>
+      </section>
+    </div>
   );
 }
 

@@ -330,6 +330,28 @@ input[type='checkbox'] {
   font-size: 14px;
 }
 
+/* Ingresar y Registrarte: foto de la silla a la izquierda, formulario a la derecha */
+.acceso {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  align-items: center;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.acceso-foto {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  display: block;
+}
+
+.acceso .form-caja {
+  width: 100%;
+  margin: 0;
+}
+
 .form-pie {
   margin-top: 24px;
   font-size: 14px;
@@ -1496,6 +1518,15 @@ input[type='checkbox'] {
    Celular: un solo breakpoint (768px), todo junto acá
    ========================================================= */
 @media (max-width: 768px) {
+  /* En celular el formulario va solo, sin la foto */
+  .acceso {
+    grid-template-columns: 1fr;
+  }
+
+  .acceso-foto {
+    display: none;
+  }
+
   .pagina {
     padding: 32px 16px;
   }

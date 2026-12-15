@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
 import { registrar, limpiarErrores } from '../store/slices/authSlice';
+import { API } from '../config';
 
 function Registro() {
   const [name, setName] = useState('');
@@ -30,33 +31,38 @@ function Registro() {
   };
 
   return (
-    <section className="form-caja">
-      <h1 className="titulo">Crear cuenta</h1>
+    // Dos columnas: la foto a la izquierda y el formulario a la derecha (en celular, solo el formulario)
+    <div className="acceso">
+      <img className="acceso-foto" src={`${API}/images/silla-proper.png`} alt="Silla de barbero de Proper House" />
 
-      <form onSubmit={enviar}>
-        <label>Nombre y apellido</label>
-        <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+      <section className="form-caja">
+        <h1 className="titulo">Crear cuenta</h1>
 
-        <label>Usuario</label>
-        <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@tuusuario" required />
+        <form onSubmit={enviar}>
+          <label>Nombre y apellido</label>
+          <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
 
-        <label>Email</label>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label>Usuario</label>
+          <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@tuusuario" required />
 
-        <label>Contraseña (mínimo 6 caracteres)</label>
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required />
+          <label>Email</label>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
 
-        {registroError && <p className="mensaje-error">{registroError}</p>}
+          <label>Contraseña (mínimo 6 caracteres)</label>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required />
 
-        <button className="boton" type="submit" disabled={registroStatus === 'loading'}>
-          {registroStatus === 'loading' ? 'Creando...' : 'Crear cuenta'}
-        </button>
-      </form>
+          {registroError && <p className="mensaje-error">{registroError}</p>}
 
-      <p className="form-pie">
-        ¿Ya tenés cuenta? <Link to="/login">Ingresá</Link>
-      </p>
-    </section>
+          <button className="boton" type="submit" disabled={registroStatus === 'loading'}>
+            {registroStatus === 'loading' ? 'Creando...' : 'Crear cuenta'}
+          </button>
+        </form>
+
+        <p className="form-pie">
+          ¿Ya tenés cuenta? <Link to="/login">Ingresá</Link>
+        </p>
+      </section>
+    </div>
   );
 }
 
