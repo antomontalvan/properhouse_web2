@@ -1123,8 +1123,19 @@ function validarBarbero(b) {
 }
 
 // --- BARBEROS: listado público ---
+// Además de los datos, trae en qué sedes trabaja (ej. 'Parque Chas') y su primer y último turno
 app.get('/barbers', (req, res) => {
-  connection.query('SELECT id, name, username, photo FROM barbers ORDER BY id', (error, rows) => {
+  const sql = `
+    SELECT b.id, b.name, b.username, b.photo, b.active,
+           GROUP_CONCAT(DISTINCT h.sede) AS sedes,
+           TIME_FORMAT(MIN(h.first_turn), '%H:%i') AS desde,
+           TIME_FORMAT(MAX(h.last_turn), '%H:%i') AS hasta
+    FROM barbers b
+    LEFT JOIN barber_schedules h ON h.barber_id = b.id
+    GROUP BY b.id
+    ORDER BY b.id
+  `;
+  connection.query(sql, (error, rows) => {
     if (error) {
       return res.status(500).json({ error: 'Error del servidor' });
     }
@@ -1255,11 +1266,10 @@ app.delete('/admin/barbers/:id', verificarToken, verificarAdmin, (req, res) => {
 
 const SEDES_VALIDAS = ['Villa Urquiza', 'Parque Chas'];
 const ESTADOS_TURNO = ['confirmed', 'cancelled'];
-const APERTURA = 10 * 60;            // 10:00, en minutos desde la medianoche
-const CIERRE = 20 * 60;              // 20:00
 const PASO_TURNO = 30;               // los turnos pueden empezar cada 30 minutos
 const DIAS_MAX_ANTICIPACION = 60;    // hasta cuántos días adelante se puede reservar
 const FORMATO_FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const FORMATO_HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // Fecha local en formato AAAA-MM-DD
 function textoFecha(d) {
@@ -1277,7 +1287,8 @@ function minutosAHora(minutos) {
   return String(Math.floor(minutos / 60)).padStart(2, '0') + ':' + String(minutos % 60).padStart(2, '0');
 }
 
-// Devuelve un texto con el error, o null si la fecha sirve para reservar
+// Devuelve un texto con el error, o null si la fecha sirve para reservar.
+// Qué días se atiende ya no se controla acá: lo dice la tabla settings y el horario de cada barbero.
 function validarFechaTurno(fecha) {
   if (!FORMATO_FECHA.test(fecha || '')) {
     return 'La fecha debe tener formato AAAA-MM-DD';
@@ -1297,23 +1308,23 @@ function validarFechaTurno(fecha) {
   if (d > limite) {
     return `Solo se puede reservar con hasta ${DIAS_MAX_ANTICIPACION} días de anticipación`;
   }
-  const diaSemana = d.getDay(); // 0 = domingo, 1 = lunes, ... 6 = sábado
-  if (diaSemana < 2 || diaSemana > 6) {
-    return 'Atendemos de martes a sábado';
-  }
   return null;
 }
 
-// Calcula las horas de inicio libres. "ocupados" es una lista de { inicio, fin } en minutos.
-function calcularHorariosLibres(fecha, duracion, ocupados) {
+// Calcula las horas de inicio libres de un barbero en un día.
+// horario = { inicio, ultimo, almuerzo } en minutos (almuerzo es null si ese barbero no corta).
+// "ocupados" es una lista de { inicio, fin } en minutos.
+function calcularHorariosLibres(fecha, duracion, horario, ocupados) {
   const ahora = new Date();
   const esHoy = fecha === textoFecha(ahora);
   const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
   const libres = [];
 
-  for (let inicio = APERTURA; inicio + duracion <= CIERRE; inicio += PASO_TURNO) {
+  for (let inicio = horario.inicio; inicio <= horario.ultimo; inicio += PASO_TURNO) {
     const fin = inicio + duracion;
-    if (esHoy && inicio <= minutosAhora) continue;                     // ya pasó
+    if (esHoy && inicio <= minutosAhora) continue; // ya pasó
+    const almuerzo = horario.almuerzo;
+    if (almuerzo && inicio < almuerzo.fin && fin > almuerzo.inicio) continue; // está almorzando
     const choca = ocupados.some((o) => inicio < o.fin && fin > o.inicio); // se pisa con otro turno
     if (!choca) {
       libres.push(minutosAHora(inicio));
@@ -1349,10 +1360,206 @@ function buscarDuracion(serviceId, listo) {
   });
 }
 
-// --- TURNOS: horarios disponibles de un barbero en una fecha (público). service_id es opcional ---
+// Busca en qué sede y en qué horario trabaja un barbero en una fecha. Llama a listo(error, horario).
+// horario queda en null si ese día no atiende: la barbería cierra, el barbero no trabaja
+// ese día o está oculto del turnero.
+function buscarHorarioBarbero(barberId, fecha, listo) {
+  const diaSemana = new Date(`${fecha}T00:00:00`).getDay(); // 0 = domingo ... 6 = sábado
+  const sql = `
+    SELECT h.sede,
+           TIME_FORMAT(h.first_turn, '%H:%i') AS primero,
+           TIME_FORMAT(h.last_turn, '%H:%i') AS ultimo,
+           b.active, b.lunch_break,
+           c.open_days, c.lunch_enabled,
+           TIME_FORMAT(c.lunch_start, '%H:%i') AS almuerzo_desde,
+           TIME_FORMAT(c.lunch_end, '%H:%i') AS almuerzo_hasta
+    FROM barbers b
+    JOIN barber_schedules h ON h.barber_id = b.id AND h.day_of_week = ?
+    JOIN settings c ON c.id = 1
+    WHERE b.id = ?
+  `;
+  connection.query(sql, [diaSemana, barberId], (error, rows) => {
+    if (error) {
+      return listo('Error del servidor', null);
+    }
+    if (rows.length === 0) {
+      return listo(null, null);
+    }
+    const r = rows[0];
+    const diasAbiertos = r.open_days.split(',').map(Number);
+    if (!r.active || diasAbiertos.indexOf(diaSemana) === -1) {
+      return listo(null, null);
+    }
+    let almuerzo = null;
+    if (r.lunch_enabled && r.lunch_break) {
+      almuerzo = { inicio: horaAMinutos(r.almuerzo_desde), fin: horaAMinutos(r.almuerzo_hasta) };
+    }
+    listo(null, {
+      sede: r.sede,
+      inicio: horaAMinutos(r.primero),
+      ultimo: horaAMinutos(r.ultimo),
+      almuerzo,
+    });
+  });
+}
+
+// =====================================================================
+// HORARIOS: días que abre la barbería, almuerzo y horario de cada barbero
+// =====================================================================
+
+// Lista de días que viene del front: números del 0 (domingo) al 6 (sábado), sin repetir
+function validarDias(dias) {
+  if (!Array.isArray(dias)) {
+    return false;
+  }
+  const vistos = [];
+  for (const d of dias) {
+    if (!Number.isInteger(d) || d < 0 || d > 6 || vistos.indexOf(d) !== -1) {
+      return false;
+    }
+    vistos.push(d);
+  }
+  return true;
+}
+
+// --- HORARIOS: configuración general (pública, la usa el turnero) ---
+app.get('/settings', (req, res) => {
+  const sql = `
+    SELECT open_days, lunch_enabled,
+           TIME_FORMAT(lunch_start, '%H:%i') AS almuerzo_desde,
+           TIME_FORMAT(lunch_end, '%H:%i') AS almuerzo_hasta
+    FROM settings WHERE id = 1
+  `;
+  connection.query(sql, (error, rows) => {
+    if (error || rows.length === 0) {
+      return res.status(500).json({ error: 'Error del servidor' });
+    }
+    const c = rows[0];
+    res.json({
+      dias: c.open_days === '' ? [] : c.open_days.split(',').map(Number),
+      almuerzo: c.lunch_enabled === 1,
+      almuerzo_desde: c.almuerzo_desde,
+      almuerzo_hasta: c.almuerzo_hasta,
+    });
+  });
+});
+
+// --- ADMIN: guardar días de atención y almuerzo ---
+app.put('/admin/settings', verificarToken, verificarAdmin, (req, res) => {
+  const { dias, almuerzo, almuerzo_desde, almuerzo_hasta } = req.body;
+
+  if (!validarDias(dias)) {
+    return res.status(400).json({ error: 'Días inválidos' });
+  }
+  if (!FORMATO_HORA.test(almuerzo_desde || '') || !FORMATO_HORA.test(almuerzo_hasta || '')) {
+    return res.status(400).json({ error: 'El horario de almuerzo debe tener formato HH:MM' });
+  }
+  if (horaAMinutos(almuerzo_desde) >= horaAMinutos(almuerzo_hasta)) {
+    return res.status(400).json({ error: 'El almuerzo tiene que terminar después de empezar' });
+  }
+
+  const sql = 'UPDATE settings SET open_days = ?, lunch_enabled = ?, lunch_start = ?, lunch_end = ? WHERE id = 1';
+  const valores = [dias.join(','), almuerzo ? 1 : 0, almuerzo_desde, almuerzo_hasta];
+  connection.query(sql, valores, (error) => {
+    if (error) {
+      return res.status(500).json({ error: 'No se pudo guardar' });
+    }
+    res.json({ mensaje: 'Días y almuerzo guardados' });
+  });
+});
+
+// --- ADMIN: barberos con el horario de cada día ---
+app.get('/admin/barbers', verificarToken, verificarAdmin, (req, res) => {
+  connection.query('SELECT id, name, username, photo, active, lunch_break FROM barbers ORDER BY id', (error, barberos) => {
+    if (error) {
+      return res.status(500).json({ error: 'Error del servidor' });
+    }
+    const sql = `
+      SELECT barber_id, day_of_week, sede,
+             TIME_FORMAT(first_turn, '%H:%i') AS primero,
+             TIME_FORMAT(last_turn, '%H:%i') AS ultimo
+      FROM barber_schedules
+    `;
+    connection.query(sql, (errorH, horarios) => {
+      if (errorH) {
+        return res.status(500).json({ error: 'Error del servidor' });
+      }
+      // A cada barbero le pegamos sus horarios
+      const resultado = barberos.map((b) => ({
+        ...b,
+        active: b.active === 1,
+        lunch_break: b.lunch_break === 1,
+        horarios: horarios.filter((h) => h.barber_id === b.id),
+      }));
+      res.json(resultado);
+    });
+  });
+});
+
+// --- ADMIN: guardar nombre, interruptores y horario semanal de un barbero ---
+// body: { name, active, lunch_break, horarios: [{ day_of_week, sede, primero, ultimo }] }
+app.put('/admin/barbers/:id/horarios', verificarToken, verificarAdmin, (req, res) => {
+  const id = Number(req.params.id);
+  const name = (req.body.name || '').trim();
+  const horarios = req.body.horarios;
+
+  if (name.length === 0 || name.length > 100) {
+    return res.status(400).json({ error: 'El nombre es obligatorio (máximo 100 caracteres)' });
+  }
+  if (!Array.isArray(horarios) || !validarDias(horarios.map((h) => h.day_of_week))) {
+    return res.status(400).json({ error: 'Horarios inválidos' });
+  }
+  for (const h of horarios) {
+    if (SEDES_VALIDAS.indexOf(h.sede) === -1) {
+      return res.status(400).json({ error: 'Sede inválida' });
+    }
+    if (!FORMATO_HORA.test(h.primero || '') || !FORMATO_HORA.test(h.ultimo || '')) {
+      return res.status(400).json({ error: 'Los horarios deben tener formato HH:MM' });
+    }
+    if (horaAMinutos(h.primero) > horaAMinutos(h.ultimo)) {
+      return res.status(400).json({ error: 'El primer turno no puede ser después del último' });
+    }
+  }
+
+  const sqlBarbero = 'UPDATE barbers SET name = ?, active = ?, lunch_break = ? WHERE id = ?';
+  const valores = [name, req.body.active ? 1 : 0, req.body.lunch_break ? 1 : 0, id];
+  connection.query(sqlBarbero, valores, (error, resultado) => {
+    if (error) {
+      return res.status(500).json({ error: 'No se pudo guardar el barbero' });
+    }
+    if (resultado.affectedRows === 0) {
+      return res.status(404).json({ error: 'Barbero no encontrado' });
+    }
+    // Borramos el horario anterior y cargamos el nuevo
+    connection.query('DELETE FROM barber_schedules WHERE barber_id = ?', [id], (errorDel) => {
+      if (errorDel) {
+        return res.status(500).json({ error: 'No se pudo guardar el horario' });
+      }
+      if (horarios.length === 0) {
+        return res.json({ mensaje: 'Barbero guardado' });
+      }
+      // "VALUES ?" con una lista de listas inserta varias filas de una vez
+      const filas = horarios.map((h) => [id, h.day_of_week, h.sede, h.primero, h.ultimo]);
+      const sqlIns = 'INSERT INTO barber_schedules (barber_id, day_of_week, sede, first_turn, last_turn) VALUES ?';
+      connection.query(sqlIns, [filas], (errorIns) => {
+        if (errorIns) {
+          return res.status(500).json({ error: 'No se pudo guardar el horario' });
+        }
+        res.json({ mensaje: 'Barbero guardado' });
+      });
+    });
+  });
+});
+
+// =====================================================================
+// TURNOS: disponibilidad y reservas
+// =====================================================================
+
+// --- TURNOS: horarios libres de un barbero en una fecha y sede (público). service_id es opcional ---
 app.get('/appointments/availability', (req, res) => {
   const barberId = Number(req.query.barber_id);
   const serviceId = leerServicio(req.query.service_id);
+  const { sede } = req.query;
   const fecha = req.query.date;
 
   if (!Number.isInteger(barberId)) {
@@ -1360,6 +1567,9 @@ app.get('/appointments/availability', (req, res) => {
   }
   if (serviceId !== null && !Number.isInteger(serviceId)) {
     return res.status(400).json({ error: 'Servicio inválido' });
+  }
+  if (sede !== undefined && SEDES_VALIDAS.indexOf(sede) === -1) {
+    return res.status(400).json({ error: 'Sede inválida' });
   }
   const errorFecha = validarFechaTurno(fecha);
   if (errorFecha) {
@@ -1371,12 +1581,13 @@ app.get('/appointments/availability', (req, res) => {
       return res.status(status).json({ error: errorServicio });
     }
 
-    connection.query('SELECT id FROM barbers WHERE id = ?', [barberId], (errorB, barberos) => {
-      if (errorB) {
-        return res.status(500).json({ error: 'Error del servidor' });
+    buscarHorarioBarbero(barberId, fecha, (errorH, horario) => {
+      if (errorH) {
+        return res.status(500).json({ error: errorH });
       }
-      if (barberos.length === 0) {
-        return res.status(404).json({ error: 'Barbero no encontrado' });
+      // Ese día no atiende, o atiende en la otra sede: no hay horarios para ofrecer
+      if (!horario || (sede !== undefined && horario.sede !== sede)) {
+        return res.json({ date: fecha, horarios: [] });
       }
 
       const sql = `
@@ -1393,17 +1604,23 @@ app.get('/appointments/availability', (req, res) => {
           const inicio = horaAMinutos(t.hora);
           return { inicio, fin: inicio + t.duration };
         });
-        res.json({ date: fecha, horarios: calcularHorariosLibres(fecha, duracion, ocupados) });
+        res.json({
+          date: fecha,
+          sede: horario.sede,
+          horarios: calcularHorariosLibres(fecha, duracion, horario, ocupados),
+        });
       });
     });
   });
 });
 
-// --- TURNOS: reservar un turno (requiere login) ---
-app.post('/appointments', verificarToken, (req, res) => {
-  const barberId = Number(req.body.barber_id);
-  const serviceId = leerServicio(req.body.service_id); // opcional: puede quedar en null
-  const { sede, date, time } = req.body;
+// Crea un turno. La usan el cliente (POST /appointments, con su userId)
+// y el admin cuando carga un turno a mano (POST /admin/appointments): ahí userId es null
+// y se guarda solo el nombre y apellido del cliente, que no necesita estar registrado.
+function crearTurno(userId, datos, res, nombreCliente = null) {
+  const barberId = Number(datos.barber_id);
+  const serviceId = leerServicio(datos.service_id); // opcional: puede quedar en null
+  const { sede, date, time } = datos;
 
   if (!Number.isInteger(barberId)) {
     return res.status(400).json({ error: 'Elegí un barbero' });
@@ -1418,39 +1635,32 @@ app.post('/appointments', verificarToken, (req, res) => {
   if (errorFecha) {
     return res.status(400).json({ error: errorFecha });
   }
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time || '')) {
+  if (!FORMATO_HORA.test(time || '')) {
     return res.status(400).json({ error: 'La hora debe tener formato HH:MM' });
-  }
-  const inicio = horaAMinutos(time);
-  if (inicio < APERTURA || (inicio - APERTURA) % PASO_TURNO !== 0) {
-    return res.status(400).json({ error: 'Horario inválido: los turnos empiezan cada 30 minutos desde las 10:00' });
-  }
-  const ahora = new Date();
-  if (date === textoFecha(ahora) && inicio <= ahora.getHours() * 60 + ahora.getMinutes()) {
-    return res.status(400).json({ error: 'Ese horario ya pasó' });
   }
 
   buscarDuracion(serviceId, (status, errorServicio, duracion) => {
     if (errorServicio) {
       return res.status(status).json({ error: errorServicio });
     }
-    if (inicio + duracion > CIERRE) {
-      return res.status(400).json({ error: 'El servicio terminaría después del cierre (20:00)' });
-    }
 
-    connection.query('SELECT id FROM barbers WHERE id = ?', [barberId], (errorB, barberos) => {
-      if (errorB) {
-        return res.status(500).json({ error: 'Error del servidor' });
+    buscarHorarioBarbero(barberId, date, (errorH, horario) => {
+      if (errorH) {
+        return res.status(500).json({ error: errorH });
       }
-      if (barberos.length === 0) {
-        return res.status(404).json({ error: 'Barbero no encontrado' });
+      if (!horario || horario.sede !== sede) {
+        return res.status(400).json({ error: 'Ese barbero no atiende ese día en esa sede' });
+      }
+      // La hora tiene que estar dentro de su horario, no haber pasado y no caer en el almuerzo
+      if (calcularHorariosLibres(date, duracion, horario, []).indexOf(time) === -1) {
+        return res.status(400).json({ error: 'Ese horario no está disponible' });
       }
 
       // Un solo INSERT que se ejecuta únicamente si el barbero está libre en ese horario
       const hora = `${time}:00`;
       const sql = `
-        INSERT INTO appointments (user_id, barber_id, service_id, sede, appointment_date, appointment_time, status)
-        SELECT ?, ?, ?, ?, ?, ?, 'confirmed'
+        INSERT INTO appointments (user_id, client_name, barber_id, service_id, sede, appointment_date, appointment_time, status)
+        SELECT ?, ?, ?, ?, ?, ?, ?, 'confirmed'
         FROM DUAL
         WHERE NOT EXISTS (
           SELECT 1 FROM appointments a
@@ -1462,7 +1672,7 @@ app.post('/appointments', verificarToken, (req, res) => {
         )
       `;
       const valores = [
-        req.usuario.id, barberId, serviceId, sede, date, hora,
+        userId, nombreCliente, barberId, serviceId, sede, date, hora,
         barberId, date, hora, duracion, DURACION_SIN_SERVICIO, hora,
       ];
 
@@ -1477,6 +1687,20 @@ app.post('/appointments', verificarToken, (req, res) => {
       });
     });
   });
+}
+
+// --- TURNOS: reservar un turno (requiere login) ---
+app.post('/appointments', verificarToken, (req, res) => {
+  crearTurno(req.usuario.id, req.body, res);
+});
+
+// --- ADMIN: cargar un turno a mano (ej. alguien que llamó). El cliente no tiene que estar registrado ---
+app.post('/admin/appointments', verificarToken, verificarAdmin, (req, res) => {
+  const cliente = (req.body.cliente || '').trim();
+  if (cliente.length === 0 || cliente.length > 100) {
+    return res.status(400).json({ error: 'Escribí el nombre y apellido del cliente (máximo 100 caracteres)' });
+  }
+  crearTurno(null, req.body, res, cliente);
 });
 
 // --- TURNOS: mis turnos ---
@@ -1545,20 +1769,38 @@ const SQL_TURNOS_ADMIN = `
   SELECT a.id, a.sede,
          DATE_FORMAT(a.appointment_date, '%Y-%m-%d') AS appointment_date,
          TIME_FORMAT(a.appointment_time, '%H:%i') AS appointment_time,
-         a.status,
-         u.id AS user_id, u.name AS cliente, u.email,
+         a.status, DATE_FORMAT(a.created_at, '%d/%m %H:%i') AS creado,
+         a.user_id, IFNULL(u.name, a.client_name) AS cliente, u.email,
          b.id AS barber_id, b.name AS barber,
          s.id AS service_id, IFNULL(s.name, 'Sin servicio elegido') AS service, s.price, s.duration
   FROM appointments a
-  JOIN users u ON u.id = a.user_id
+  LEFT JOIN users u ON u.id = a.user_id
   JOIN barbers b ON b.id = a.barber_id
   LEFT JOIN services s ON s.id = a.service_id
 `;
 
-// Arma el WHERE a partir de los filtros opcionales: ?date= &status= &sede= &barber_id=
+// Arma el WHERE a partir de los filtros opcionales:
+// ?periodo=hoy|proximos|pasados &date= &status= &sede= &barber_id= &q= (nombre o email del cliente)
 function armarFiltroTurnos(query) {
   const condiciones = [];
   const valores = [];
+
+  if (query.periodo !== undefined) {
+    if (query.periodo === 'hoy') {
+      condiciones.push('a.appointment_date = CURDATE()');
+    } else if (query.periodo === 'proximos') {
+      condiciones.push('a.appointment_date >= CURDATE()');
+    } else if (query.periodo === 'pasados') {
+      condiciones.push('a.appointment_date < CURDATE()');
+    } else {
+      return { error: 'Período inválido' };
+    }
+  }
+  if (query.q !== undefined && query.q.trim() !== '') {
+    condiciones.push('(u.name LIKE ? OR u.email LIKE ? OR a.client_name LIKE ?)');
+    const texto = `%${query.q.trim()}%`;
+    valores.push(texto, texto, texto);
+  }
 
   if (query.date !== undefined) {
     if (!FORMATO_FECHA.test(query.date)) {
@@ -1600,7 +1842,12 @@ app.get('/admin/appointments', verificarToken, verificarAdmin, (req, res) => {
   if (filtro.error) {
     return res.status(400).json({ error: filtro.error });
   }
-  const sql = SQL_TURNOS_ADMIN + filtro.where + ' ORDER BY a.appointment_date DESC, a.appointment_time DESC';
+  // Hoy y próximos: del más cercano al más lejano. Pasados y todos: del más nuevo al más viejo
+  const ascendente = req.query.periodo === 'hoy' || req.query.periodo === 'proximos';
+  const orden = ascendente
+    ? ' ORDER BY a.appointment_date, a.appointment_time'
+    : ' ORDER BY a.appointment_date DESC, a.appointment_time DESC';
+  const sql = SQL_TURNOS_ADMIN + filtro.where + orden;
 
   connection.query(sql, filtro.valores, (error, rows) => {
     if (error) {

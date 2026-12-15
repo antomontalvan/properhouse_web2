@@ -32,6 +32,16 @@
   box-sizing: border-box;
 }
 
+/* Los links "/#seccion" del menú bajan despacio, no de golpe */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Al bajar a una sección, que el header fijo (72px) no la tape */
+[id] {
+  scroll-margin-top: 88px;
+}
+
 body {
   margin: 0;
   background: var(--paper);
@@ -591,10 +601,51 @@ input[type='checkbox'] {
   color: var(--stone-600);
 }
 
-.grilla-staff {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+/* Carrusel del staff: lo que no entra queda escondido a la derecha */
+.carrusel {
+  --por-vista: 3;                  /* cuántos se ven a la vez (en celular pasa a 1) */
+  margin-top: 32px;                /* aire entre "El equipo." y las fotos */
+  overflow: hidden;
+}
+
+.carrusel-pista {
+  display: flex;
   gap: 16px;
+  /* corre la pista "indice" tarjetas: cada tarjeta mide (100% - espacios) / por-vista, más su espacio */
+  transform: translateX(calc(var(--indice) * -1 * ((100% - 16px * (var(--por-vista) - 1)) / var(--por-vista) + 16px)));
+  transition: transform 0.4s ease;
+}
+
+.carrusel-pista .staff-card {
+  flex: 0 0 calc((100% - 16px * (var(--por-vista) - 1)) / var(--por-vista));
+}
+
+.carrusel-flechas {
+  display: flex;
+  gap: 8px;
+}
+
+.carrusel-flechas button {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.carrusel-flechas button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.carrusel-flechas button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  background: var(--paper);
+  color: var(--ink);
 }
 
 .staff-card img {
@@ -602,7 +653,6 @@ input[type='checkbox'] {
 }
 
 .cultura {
-  margin-top: 96px;
   margin-bottom: -64px;            /* pega la sección al footer (compensa el padding de .pagina) */
   padding: 160px 32px;
   color: var(--paper);
@@ -614,7 +664,637 @@ input[type='checkbox'] {
 }
 
 .cultura .marca {
-  font-size: clamp(40px, 8vw, 104px);
+  font-size: clamp(40px, 8vw, 75px);
+}
+
+/* ---------- Tira negra en movimiento ---------- */
+.tira-movil {
+  margin-top: 64px;
+  overflow: hidden;                /* lo que se sale de la pantalla no se ve */
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tira-movil-pista {
+  display: flex;
+  width: max-content;              /* la pista mide lo que miden todas las palabras juntas */
+  gap: 24px;
+  padding: 14px 0;
+  font-family: var(--font-brand);
+  font-weight: 700;
+  font-size: clamp(20px, 2.4vw, 32px);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: correr-tira 30s linear infinite;
+}
+
+/* La lista está dos veces: al correrla la mitad, queda igual que al principio */
+@keyframes correr-tira {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* ---------- Nosotros ---------- */
+.nosotros-marca {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: start;
+  margin-top: 64px;
+}
+
+.nosotros-lema {
+  margin: 0;
+  font-family: var(--font-brand);
+  font-weight: 700;
+  font-size: clamp(56px, 8vw, 112px);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.nosotros-texto {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.nosotros-valores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ink);
+}
+
+.nosotros-valores p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--stone-600);
+}
+
+.nosotros-valores .etiqueta {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Pompadour: tres retratos en B/N, en color al pasar el mouse (como el staff) */
+.grilla-retratos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 96px;
+}
+
+.retrato {
+  margin: 0;
+}
+
+.retrato-foto {
+  position: relative;              /* para ubicar el sello "Cliente PH" encima */
+  margin-bottom: 12px;
+}
+
+.retrato-foto img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  filter: grayscale(1);
+  transition: filter 0.3s;
+}
+
+.retrato-foto img:hover {
+  filter: none;
+}
+
+.retrato-sello {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 4px 10px;
+  background: var(--stone-200);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.retrato .post-meta span:first-child {
+  color: var(--ink);
+}
+
+/* Sedes: fondo gris y dos tarjetas blancas con el mapa arriba */
+.sedes {
+  margin-top: 96px;
+  padding: 48px 0;
+  background: var(--stone-100);
+  box-shadow: 0 0 0 100vmax var(--stone-100);  /* estira el gris a todo el ancho */
+  clip-path: inset(0 -100vmax);
+}
+
+.grilla-sedes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 32px;
+}
+
+.sede-card {
+  background: var(--paper);
+}
+
+.sede-mapa {
+  display: block;
+  width: 100%;
+  height: 300px;
+  border: 0;
+}
+
+.sede-info {
+  padding: 20px 20px 24px;
+}
+
+.sede-nombre {
+  margin: 16px 0 20px;
+  font-family: var(--font-brand);
+  font-weight: 700;
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.sede-datos {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 10px 16px;
+  margin: 0 0 24px;
+  font-size: 15px;
+}
+
+.sede-datos dt {
+  font-size: 10px;
+  padding-top: 3px;
+}
+
+.sede-datos dd {
+  margin: 0;
+}
+
+.sede-datos small {
+  display: block;
+  color: var(--stone-600);
+}
+
+/* ---------- Servicios ---------- */
+.seccion-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.link-subrayado {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ink);
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.tabla-servicios li {
+  grid-template-columns: 80px 1fr 1.2fr;
+  align-items: center;
+  padding: 28px 12px;
+}
+
+/* El último (asesoramiento) va destacado con fondo gris, como en la web */
+.tabla-servicios li:last-child {
+  background: var(--stone-100);
+  padding: 40px 12px;
+}
+
+.servicio-numero {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--stone-400);
+}
+
+.tabla-servicios .servicio-desc {
+  font-size: 16px;
+}
+
+/* ---------- Contacto ---------- */
+.contacto {
+  margin-top: 96px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.contacto-contenido {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+  align-items: center;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 96px 32px;
+}
+
+.contacto .etiqueta {
+  color: var(--stone-400);
+}
+
+.contacto-lema {
+  margin: 16px 0 0;
+  font-family: var(--font-brand);
+  font-weight: 700;
+  font-size: clamp(40px, 4.5vw, 64px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.contacto-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--stone-400);
+}
+
+.contacto-lista li {
+  border-bottom: 1px solid var(--ink-soft);
+}
+
+.contacto-lista a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 0;
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.contacto-lista a:hover {
+  color: var(--naranja);
+}
+
+.contacto-lista .etiqueta {
+  display: block;
+  font-size: 11px;
+}
+
+.contacto-dato {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Panel de administración ---------- */
+/* Ocupa toda la pantalla con fondo gris y se come el padding de .pagina */
+.admin {
+  min-height: 100vh;
+  margin-top: -64px;
+  margin-bottom: -64px;
+  background: var(--stone-100);
+}
+
+.admin-barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 32px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.admin-sello {
+  margin-left: 8px;
+  padding: 2px 6px;
+  background: var(--stone-200);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/* Pestañas: una "pastilla" gris con la elegida en negro */
+.admin-pestanas {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--stone-100);
+  border-radius: 999px;
+}
+
+.admin-pestanas button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.admin-pestanas .activa {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.admin-contenido {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 48px 32px 96px;
+}
+
+.admin-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.admin-ayuda {
+  max-width: none;
+  margin: 0 0 24px;
+  font-size: 15px;
+}
+
+/* Caja blanca donde va cada bloque */
+.admin-caja {
+  margin: 0 0 20px;
+  background: var(--paper);
+  border: 1px solid var(--stone-200);
+}
+
+.admin-caja-borde {
+  border-color: var(--ink);
+}
+
+.admin-caja-cuerpo,
+.admin-filtros {
+  padding: 16px 20px;
+}
+
+.admin-filtros .chips {
+  margin: 0 0 16px;
+}
+
+.admin-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.admin-campos label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;                    /* deja que la columna se achique */
+  margin: 0;
+}
+
+/* Que cada campo ocupe su columna y no se monte sobre el de al lado */
+.admin-campos input,
+.admin-campos select {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-campo-ancho {
+  grid-column: span 2;
+}
+
+.admin-pie {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--stone-200);
+}
+
+.admin-form-linea {
+  display: flex;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.admin-form-linea input {
+  flex: 1;
+}
+
+.admin-lista {
+  list-style: none;
+  padding: 0;
+}
+
+.admin-lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.admin-lista a {
+  color: var(--ink);
+}
+
+.admin-tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-tabla th {
+  padding: 12px 20px;
+  text-align: left;
+  border-bottom: 1px solid var(--stone-200);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--stone-600);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.admin-tabla td {
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.admin-tabla td.etiqueta {
+  color: var(--ink);
+}
+
+/* En modo edición los inputs se ajustan a la celda, para que la tabla no se salga */
+.admin-tabla input,
+.admin-tabla select {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-acciones {
+  display: flex;
+  justify-content: flex-end;
+  white-space: nowrap;
+  gap: 8px;
+}
+
+.admin-vacio {
+  color: var(--stone-600);
+}
+
+/* Turnos agrupados por día */
+.admin-dia {
+  margin-top: 40px;
+}
+
+.admin-dia-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.admin-dia-titulo h2 {
+  margin: 0;
+  font-family: var(--font-brand);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.admin-turnos {
+  list-style: none;
+  padding: 0;
+  border-top: 0;
+}
+
+.admin-turnos li {
+  display: grid;
+  grid-template-columns: 72px 1.2fr 1.4fr 1fr auto 120px;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.admin-turnos p {
+  margin: 0;
+}
+
+.admin-hora {
+  font-family: var(--font-mono);
+  font-size: 16px;
+}
+
+.estado {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.estado-cancelado {
+  background: var(--stone-200);
+  color: var(--ink);
+}
+
+.chip-naranja,
+.chip-naranja:hover {
+  background: var(--naranja);
+  border-color: var(--naranja);
+  color: var(--paper);
+}
+
+/* Interruptor (un checkbox escondido y una "pastilla" dibujada con CSS) */
+.interruptor {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.interruptor input {
+  display: none;
+}
+
+.interruptor-boton {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--stone-400);
+  transition: background 0.2s;
+}
+
+/* La bolita blanca */
+.interruptor-boton::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: left 0.2s;
+}
+
+/* Cuando el checkbox está tildado, la pastilla se pone negra y la bolita va a la derecha */
+.interruptor input:checked + .interruptor-boton {
+  background: var(--ink);
+}
+
+.interruptor input:checked + .interruptor-boton::after {
+  left: 21px;
+}
+
+.admin-barbero-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.admin-barbero-cabecera > label:first-child {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 280px;
 }
 
 /* ---------- Footer ---------- */
@@ -653,6 +1333,165 @@ input[type='checkbox'] {
   color: var(--stone-600);
 }
 
+/* ---------- Turnos ---------- */
+/* Números de los pasos: Anton calado (solo el contorno) en naranja */
+.numero-contorno {
+  font-family: var(--font-jersey);
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--naranja);
+  line-height: 1;
+}
+
+.turnos-cabecera {
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--ink);
+}
+
+/* Cada paso: número a la izquierda, contenido a la derecha, línea fina abajo */
+.paso {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 24px;
+  padding: 40px 0;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.paso .numero-contorno {
+  font-size: 72px;
+}
+
+.paso-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.paso-titulo h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* Tarjetas para elegir sede y barbero */
+.opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.opcion {
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 500;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--stone-200);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.opcion:hover {
+  border-color: var(--ink);
+}
+
+/* Elegida: se rellena de naranja (mismo color que el botón Reservá) */
+.opcion-activa,
+.opcion-activa:hover,
+.turnero .chip-activo {
+  background: var(--naranja);
+  border-color: var(--naranja);
+  color: var(--paper);
+}
+
+.opcion-activa .etiqueta {
+  color: var(--paper);
+}
+
+.turnero .chips {
+  margin: 0 0 16px;
+}
+
+.turnos-reserva {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 40px 0 0 120px;         /* alineado con el contenido de los pasos (96px + 24px) */
+}
+
+.turnos-reserva .boton {
+  padding: 16px 28px;
+}
+
+/* Días del turnero: cajitas con día de la semana, número y mes */
+.dias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.dia {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 64px;
+  padding: 10px 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--stone-200);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.dia strong {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.dia:hover {
+  border-color: var(--ink);
+}
+
+.dia-activo,
+.dia-activo:hover {
+  background: var(--naranja);
+  border-color: var(--naranja);
+  color: var(--paper);
+}
+
+/* ---------- Mis turnos (en Mi perfil) ---------- */
+.lista-turnos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lista-turnos li {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--stone-200);
+}
+
+.turno-cancelado {
+  opacity: 0.5;
+}
+
 /* =========================================================
    Celular: un solo breakpoint (768px), todo junto acá
    ========================================================= */
@@ -680,8 +1519,82 @@ input[type='checkbox'] {
   .detalle,
   .home-intro,
   .lista-servicios li,
-  .grilla-staff {
+  .tabla-servicios li,
+  .nosotros-marca,
+  .grilla-retratos,
+  .grilla-sedes,
+  .contacto-contenido {
     grid-template-columns: 1fr;
+  }
+
+  .tabla-servicios li {
+    gap: 4px;
+    padding: 20px 8px;
+  }
+
+  .nosotros-valores {
+    grid-template-columns: 1fr;
+  }
+
+  .nosotros-marca,
+  .grilla-retratos {
+    margin-top: 32px;
+  }
+
+  .seccion-cabecera {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .contacto-contenido {
+    padding: 64px 16px;
+  }
+
+  .tira-movil {
+    margin-top: 40px;
+  }
+
+  .carrusel {
+    --por-vista: 1;
+  }
+
+  .seccion-cabecera .carrusel-flechas {
+    align-self: flex-end;
+  }
+
+  .lista-turnos li,
+  .admin-turnos li {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .admin {
+    margin-top: -32px;
+    margin-bottom: -32px;
+  }
+
+  .admin-barra {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .admin-pestanas {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .admin-contenido {
+    padding: 32px 16px 64px;
+  }
+
+  .admin-campo-ancho {
+    grid-column: auto;
+  }
+
+  .admin-tabla {
+    display: block;
+    overflow-x: auto;
   }
 
   .detalle {
@@ -716,13 +1629,34 @@ input[type='checkbox'] {
   }
 
   .home-seccion,
-  .cultura {
+  .sedes,
+  .contacto {
     margin-top: 64px;
   }
 
   .cultura {
     margin-bottom: -32px;
     padding: 96px 16px;
+  }
+
+  /* Turnos: el número del paso va arriba del contenido */
+  .paso {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 32px 0;
+  }
+
+  .paso .numero-contorno {
+    font-size: 48px;
+  }
+
+  .turnos-reserva {
+    padding-left: 0;
+  }
+
+  .turnos-reserva .boton {
+    width: 100%;
+    text-align: center;
   }
 
   .footer {

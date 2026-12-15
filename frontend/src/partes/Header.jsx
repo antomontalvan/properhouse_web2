@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
 
@@ -6,11 +6,17 @@ function Header() {
   const user = useSelector((state) => state.auth.user);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const salir = () => {
     dispatch(logout());
     navigate('/');
   };
+
+  // El panel de admin tiene su propia barra arriba: ahí no mostramos este header
+  if (location.pathname.startsWith('/admin')) {
+    return null;
+  }
 
   return (
   <>
@@ -19,16 +25,18 @@ function Header() {
       <Link className="header-marca" to="/">PROPER HOUSE</Link>
 
       <nav className="header-menu">
-        <Link to="/nosotros">Nosotros</Link>
+        {/* Nosotros, Turnos y Contacto son secciones de la Home: el # le dice a qué parte bajar */}
+        <Link to="/#nosotros">Nosotros</Link>
         <Link to="/community">Community</Link>
-        <Link to="/turnos">Turnos</Link>
+        <Link to="/#turnos">Turnos</Link>
+        <Link to="/#contacto">Contacto</Link>
         {user && <Link to="/perfil">Mi perfil</Link>}
         {user?.role === 'admin' && <Link to="/admin">Panel Admin</Link>}
       </nav>
 
       {/* Acciones a la derecha: Reservá y, al lado, Ingresar (o el usuario + Salir) */}
       <div className="header-acciones">
-        <Link className="boton boton-reserva" to="/turnos">Reservá</Link>
+        <Link className="boton boton-reserva" to="/#turnos">Reservá</Link>
 
         {user ? (
           <>

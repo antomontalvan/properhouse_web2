@@ -29,9 +29,10 @@ SET time_zone = "+00:00";
 
 CREATE TABLE `appointments` (
   `id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
+  `user_id` int(11) DEFAULT NULL,
+  `client_name` varchar(100) DEFAULT NULL,
   `barber_id` int(11) NOT NULL,
-  `service_id` int(11) NOT NULL,
+  `service_id` int(11) DEFAULT NULL,
   `sede` enum('Villa Urquiza','Parque Chas') NOT NULL DEFAULT 'Villa Urquiza',
   `appointment_date` date NOT NULL,
   `appointment_time` time NOT NULL,
@@ -56,17 +57,57 @@ CREATE TABLE `barbers` (
   `id` int(11) NOT NULL,
   `name` varchar(100) NOT NULL,
   `username` varchar(100) DEFAULT NULL,
-  `photo` varchar(255) DEFAULT NULL
+  `photo` varchar(255) DEFAULT NULL,
+  `active` tinyint(1) NOT NULL DEFAULT 1,
+  `lunch_break` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
 -- Volcado de datos para la tabla `barbers`
 --
 
-INSERT INTO `barbers` (`id`, `name`, `username`, `photo`) VALUES
-(1, 'Demian Etcheverry', '@demianetcheverry', '/images/barberos/demian.PNG'),
-(2, 'Lionel Monteverde', '@liomonteverde', '/images/barberos/lionel.jpeg'),
-(3, 'Alex Lopez', '@alexlopez', '/images/barberos/alex.jpg');
+INSERT INTO `barbers` (`id`, `name`, `username`, `photo`, `active`, `lunch_break`) VALUES
+(1, 'Demian Etcheverry', '@demianetcheverry', '/images/barberos/demian.PNG', 1, 0),
+(2, 'Lionel Monteverde', '@liomonteverde', '/images/barberos/lionel.jpeg', 1, 0),
+(3, 'Alex Lopez', '@alexlopez', '/images/barberos/alex.jpg', 1, 0),
+(5, 'Gaspar', NULL, '/images/barberos/gaspar.jpeg', 1, 0);
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `barber_schedules`
+-- (en qué sede y de qué hora a qué hora trabaja cada barbero cada día; 0 = domingo ... 6 = sábado)
+--
+
+CREATE TABLE `barber_schedules` (
+  `barber_id` int(11) NOT NULL,
+  `day_of_week` tinyint(4) NOT NULL,
+  `sede` enum('Villa Urquiza','Parque Chas') NOT NULL,
+  `first_turn` time NOT NULL,
+  `last_turn` time NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+INSERT INTO `barber_schedules` (`barber_id`, `day_of_week`, `sede`, `first_turn`, `last_turn`) VALUES
+(1, 2, 'Parque Chas', '10:30:00', '19:30:00'),
+(1, 3, 'Parque Chas', '10:30:00', '19:30:00'),
+(1, 4, 'Parque Chas', '10:30:00', '19:30:00'),
+(1, 5, 'Parque Chas', '10:30:00', '19:30:00'),
+(1, 6, 'Parque Chas', '10:30:00', '19:30:00'),
+(2, 2, 'Parque Chas', '10:00:00', '19:30:00'),
+(2, 3, 'Parque Chas', '10:00:00', '19:30:00'),
+(2, 4, 'Parque Chas', '10:00:00', '19:30:00'),
+(2, 5, 'Parque Chas', '10:00:00', '19:30:00'),
+(2, 6, 'Parque Chas', '10:00:00', '19:30:00'),
+(3, 2, 'Parque Chas', '16:00:00', '19:30:00'),
+(3, 3, 'Parque Chas', '16:00:00', '19:30:00'),
+(3, 4, 'Parque Chas', '16:00:00', '19:30:00'),
+(3, 5, 'Parque Chas', '16:00:00', '19:30:00'),
+(3, 6, 'Parque Chas', '16:00:00', '19:30:00'),
+(5, 2, 'Villa Urquiza', '10:00:00', '19:30:00'),
+(5, 3, 'Villa Urquiza', '10:00:00', '19:30:00'),
+(5, 4, 'Villa Urquiza', '10:00:00', '19:30:00'),
+(5, 5, 'Villa Urquiza', '10:00:00', '19:30:00'),
+(5, 6, 'Villa Urquiza', '10:00:00', '19:30:00');
 
 -- --------------------------------------------------------
 
@@ -173,6 +214,24 @@ INSERT INTO `post_shares` (`id`, `post_id`, `shared_by_user_id`, `shared_with_us
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `settings`
+-- (una sola fila: días que abre la barbería, 0 = domingo ... 6 = sábado, y el horario de almuerzo)
+--
+
+CREATE TABLE `settings` (
+  `id` int(11) NOT NULL,
+  `open_days` varchar(20) NOT NULL,
+  `lunch_enabled` tinyint(1) NOT NULL DEFAULT 0,
+  `lunch_start` time NOT NULL DEFAULT '13:00:00',
+  `lunch_end` time NOT NULL DEFAULT '14:00:00'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+INSERT INTO `settings` (`id`, `open_days`, `lunch_enabled`, `lunch_start`, `lunch_end`) VALUES
+(1, '2,3,4,5,6', 0, '13:00:00', '14:00:00');
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `services`
 --
 
@@ -190,10 +249,13 @@ CREATE TABLE `services` (
 --
 
 INSERT INTO `services` (`id`, `name`, `description`, `price`, `duration`, `image`) VALUES
-(1, 'Corte Clásico', 'Corte tradicional de caballero con tijera y navaja', 22000.00, 30, '/images/servicios/corte-clasico.jpg'),
-(2, 'Barba', 'Perfilado y arreglo de barba con toalla caliente', 15000.00, 30, '/images/servicios/barba.jpg'),
-(3, 'Corte y Barba', 'Servicio completo: corte + arreglo de barba', 26000.00, 30, '/images/servicios/corte-barba.jpg'),
-(4, 'Cabello Largo', 'Corte especializado para cabello largo', 26000.00, 30, '/images/servicios/cabello-largo.jpg');
+(1, 'Fade', 'Degradados y transiciones precisas.', 0.00, 30, NULL),
+(2, 'Cortes clásicos', 'Estilos atemporales adaptados a cada cliente.', 0.00, 30, NULL),
+(3, 'Cortes a tijera', 'Trabajo personalizado y atención al detalle.', 0.00, 30, NULL),
+(4, 'Perfilado con navaja', 'Definición y terminaciones prolijas.', 0.00, 30, NULL),
+(5, 'Cejas', 'Diseño y perfilado de cejas.', 0.00, 30, NULL),
+(6, 'Afeitado tradicional', 'Navaja y shaver.', 0.00, 30, NULL),
+(7, 'Asesoramiento personalizado', 'Te ayudamos a encontrar el corte y el estilo que mejor se adapten a tus facciones, tipo de cabello y preferencias, con seguimiento para mantener tu imagen.', 0.00, 30, NULL);
 
 -- --------------------------------------------------------
 
@@ -307,7 +369,7 @@ ALTER TABLE `appointments`
 -- AUTO_INCREMENT de la tabla `barbers`
 --
 ALTER TABLE `barbers`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- AUTO_INCREMENT de la tabla `categories`
@@ -337,7 +399,7 @@ ALTER TABLE `post_shares`
 -- AUTO_INCREMENT de la tabla `services`
 --
 ALTER TABLE `services`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
 
 --
 -- AUTO_INCREMENT de la tabla `users`
@@ -346,8 +408,26 @@ ALTER TABLE `users`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
+-- Indices de la tabla `barber_schedules`
+--
+ALTER TABLE `barber_schedules`
+  ADD PRIMARY KEY (`barber_id`, `day_of_week`);
+
+--
+-- Indices de la tabla `settings`
+--
+ALTER TABLE `settings`
+  ADD PRIMARY KEY (`id`);
+
+--
 -- Restricciones para tablas volcadas
 --
+
+--
+-- Filtros para la tabla `barber_schedules`
+--
+ALTER TABLE `barber_schedules`
+  ADD CONSTRAINT `barber_schedules_ibfk_1` FOREIGN KEY (`barber_id`) REFERENCES `barbers` (`id`) ON DELETE CASCADE;
 
 --
 -- Filtros para la tabla `appointments`

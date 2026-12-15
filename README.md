@@ -8,10 +8,13 @@
 
 ## 1. Descripción del sistema
 
-Proper House es el sitio web de una barbería. Además de presentar el local y sus servicios,
-tiene una **Community**: un espacio donde los clientes registrados comparten fotos de sus cortes,
-las comentan, guardan las que les gustan y se las envían a otros usuarios. El sistema incluye un
-**panel de administración** para que el dueño del sitio modere usuarios, categorías y publicaciones.
+Proper House es el sitio web de una barbería con dos sedes (Parque Chas y Villa Urquiza).
+La página de inicio es una sola página larga con secciones: **Nosotros** (la marca y las sedes con
+su mapa), **Servicios**, **El equipo** (carrusel de barberos), **Turnos** (reserva online) y
+**Contacto**. Además tiene una **Community**: un espacio donde los clientes registrados comparten
+fotos de sus cortes, las comentan, guardan las que les gustan y se las envían a otros usuarios.
+El sistema incluye un **panel de administración** para que el dueño del sitio gestione turnos,
+usuarios, categorías, publicaciones, servicios y barberos.
 
 El sistema tiene dos partes, como pide el enunciado:
 
@@ -19,8 +22,14 @@ El sistema tiene dos partes, como pide el enunciado:
   y categoría), comentan, guardan publicaciones y **comparten una publicación con uno o más usuarios**
   que buscan por nombre o @usuario. Cada usuario ve en su perfil sus publicaciones, las guardadas
   y las que le compartieron.
-- **Parte 2 — Panel de administración:** un usuario con rol `admin` puede listar, eliminar y cambiar
-  el rol de los usuarios, dar de alta y de baja categorías, y eliminar publicaciones de cualquier usuario.
+- **Parte 2 — Panel de administración:** un usuario con rol `admin` tiene el ABM completo (alta,
+  baja y modificación) de **usuarios**, **categorías**, **publicaciones** y **servicios** (los estilos
+  de corte que ofrece la barbería), y además administra la agenda de **turnos** y los **barberos**
+  con sus horarios.
+
+Además, cualquier visitante puede **reservar un turno**: elige sede, barbero (o "Sin preferencia"),
+servicio (opcional), día y horario. Para confirmar hace falta tener cuenta, y cada usuario ve y
+cancela sus turnos desde su perfil.
 
 ## 2. Detalles del desarrollo
 
@@ -40,6 +49,10 @@ El sistema tiene dos partes, como pide el enunciado:
 - **Imágenes:** el frontend convierte la foto a base64 (`FileReader`) y el servidor la guarda como
   archivo en `backend/public/images/` (con `fs`), y en la base solo guarda la ruta.
 - **Sesión:** el token se guarda en `localStorage` para que el login no se pierda al recargar.
+- **Turnos:** el servidor calcula los horarios libres de cada barbero según su horario de ese día
+  (sede, primer y último turno), los días que abre el local, el horario de almuerzo y la duración
+  del servicio (30 minutos si no se eligió ninguno). Antes de guardar un turno vuelve a revisar que
+  el horario siga libre, para que dos personas no reserven el mismo.
 
 ## 3. Tecnologías y bibliotecas de terceros
 
@@ -58,6 +71,10 @@ El sistema tiene dos partes, como pide el enunciado:
 | react-router-dom | Navegación entre páginas | https://reactrouter.com |
 | jwt-decode | Leer los datos del token en el frontend | https://www.npmjs.com/package/jwt-decode |
 | Google Fonts | Tipografías Inter Tight, IBM Plex Mono, Anton y Permanent Marker (definidas en el brandbook) | https://fonts.google.com |
+| Google Maps (mapa embebido) | Mapa de cada sede en la sección Nosotros, con un `<iframe>` | https://www.google.com/maps |
+
+Las herramientas de desarrollo (ESLint y el plugin de React para Vite) vienen con la plantilla de Vite
+y figuran en `frontend/package.json`.
 
 
 ## 4. Manual de instalación
@@ -94,7 +111,11 @@ El sistema tiene dos partes, como pide el enunciado:
 | Administrador | studio@properhouse.com | proper1313 |
 | Cliente | prueba@test.com | prueba123 |
 
-- **Sin cuenta:** se puede ver la Community y el detalle de cada publicación.
+- **Sin cuenta:** se puede recorrer la página de inicio, ver la Community y el detalle de cada
+  publicación, y armar un turno (para confirmarlo pide iniciar sesión).
+- **Reservar un turno:** en el inicio, sección **Turnos** (o botón **"Reservá"** del menú). Se elige
+  la sede, el barbero o "Sin preferencia", el servicio (opcional), el día y un horario libre, y se
+  confirma. El botón **"Reservar en esta sede"** de la sección Nosotros deja la sede ya elegida.
 - **Con cuenta** (se crea desde "Ingresar" → "Registrate", o se usan los usuarios de prueba):
   - **Publicar:** en Community, botón **"Subir publicación"**. Se elige una foto (jpeg, png o webp),
     un título, una descripción y una categoría.
@@ -104,31 +125,52 @@ El sistema tiene dos partes, como pide el enunciado:
     por nombre o @usuario, se marcan uno o varios con la casilla y se confirma con
     **"Compartir con N usuario(s)"**.
   - **Editar o borrar:** el autor de una publicación ve los botones **"Editar"** y **"Borrar"** en el detalle.
-  - **Mi perfil:** tiene tres pestañas: **Mis publicaciones**, **Guardadas** y **Compartidas conmigo**
-    (acá aparece lo que otros usuarios te compartieron).
-- **Administrador:** en el menú aparece **"Panel Admin"**, con tres secciones:
-  - **Usuarios:** listado, cambio de rol (Cliente / Admin) y botón "Eliminar".
+  - **Mi perfil:** tiene cuatro pestañas: **Mis publicaciones**, **Guardadas**, **Compartidas conmigo**
+    (acá aparece lo que otros usuarios te compartieron) y **Mis turnos** (con botón "Cancelar").
+- **Administrador:** en el menú aparece **"Panel Admin"**, que tiene su propia barra con estas pestañas:
+  - **Turnos:** la agenda agrupada por día, con filtros (hoy, próximos, pasados, todos, día, sede,
+    barbero y búsqueda por nombre o email) y botón "Cancelar". Con **"+ Nuevo turno"** el admin carga
+    un turno escribiendo el **nombre y apellido del cliente**: la persona no necesita tener cuenta
+    (por ejemplo, alguien que llama por teléfono o se acerca al local).
+  - **Usuarios:** alta con **"+ Nuevo usuario"**, modificación con **"Editar"** (nombre, email,
+    usuario y, si se quiere, una contraseña nueva), cambio de rol (Cliente / Admin) y "Eliminar".
     El sistema no deja que un admin se borre ni se quite el rol a sí mismo.
-  - **Categorías:** alta con el formulario "Nueva categoría" y baja con "Eliminar".
+  - **Categorías:** alta con "Nueva categoría", **"Renombrar"** y "Eliminar".
     No se puede borrar una categoría que tiene publicaciones.
-  - **Publicaciones:** listado de todas las publicaciones con botón "Eliminar" (moderación).
+  - **Publicaciones:** listado de todas las publicaciones con **"+ Nueva publicación"**, **"Editar"**
+    (el admin puede editar la de cualquier usuario) y "Eliminar" (moderación).
+  - **Servicios:** alta con **"+ Nuevo servicio"** (nombre, descripción, duración y precio),
+    "Editar" y "Eliminar". Son los servicios que se ven en el inicio y se eligen en el turnero.
+    No se puede borrar un servicio que ya tiene turnos.
+  - **Barberos:** días que abre el local y horario de almuerzo; por cada barbero, si aparece en el
+    turnero, si corta para almorzar y su sede y horario de cada día. También alta y baja de barberos.
 
 ## 6. Modelo de datos
 
 Tablas principales: `users`, `posts`, `categories`, `post_comments`, `post_saves`, `post_shares`
-(Community), y `services`, `barbers`, `appointments` (turnos).
+(Community), y `services`, `barbers`, `barber_schedules`, `settings`, `appointments` (turnos).
 
 - Un usuario tiene muchas publicaciones (`posts.user_id`).
 - Una publicación pertenece a una categoría (`posts.category_id`).
 - `post_shares` guarda quién compartió qué publicación con quién (`shared_by_user_id`, `shared_with_user_id`).
 - `post_comments` y `post_saves` relacionan usuarios con publicaciones.
-- `appointments` relaciona un usuario con un barbero y un servicio.
+- `appointments` relaciona un barbero con un cliente y, opcionalmente, un servicio. Si el turno lo
+  sacó un usuario registrado se guarda su `user_id`; si lo cargó el admin para alguien sin cuenta,
+  `user_id` queda vacío y se guarda el nombre en `client_name`. `service_id` también puede quedar vacío.
+- `barber_schedules` guarda, por barbero y día de la semana, en qué sede trabaja y su primer y último turno.
+- `settings` tiene una sola fila con los días que abre el local y el horario de almuerzo.
 
 Diagrama de la base (desde el Diseñador de phpMyAdmin):
 
 ![Diagrama de la base de datos](capturas/diagrama-base.png)
 
 ## 7. Capturas de pantalla
+
+### Inicio
+![Inicio](capturas/inicio.png)
+
+### Reservar un turno
+![Turnos](capturas/turnos.png)
 
 ### Community
 ![Community](capturas/community.png)
@@ -142,5 +184,11 @@ Diagrama de la base (desde el Diseñador de phpMyAdmin):
 ### Mi perfil
 ![Mi perfil](capturas/perfil.png)
 
-### Panel de administración
-![Panel de administración](capturas/admin.png)
+### Panel de administración — Turnos
+![Panel de administración, turnos](capturas/admin.png)
+
+### Panel de administración — Usuarios
+![Panel de administración, usuarios](capturas/admin-usuarios.png)
+
+### Panel de administración — Barberos
+![Panel de administración, barberos](capturas/admin-barberos.png)

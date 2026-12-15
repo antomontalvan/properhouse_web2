@@ -8,13 +8,19 @@ const PESTANIAS = [
   { clave: 'mias', texto: 'Mis publicaciones', ruta: '/posts/mine', vacio: 'Todavía no subiste ninguna publicación.' },
   { clave: 'guardadas', texto: 'Guardadas', ruta: '/guardados', vacio: 'No guardaste ninguna publicación.' },
   { clave: 'compartidas', texto: 'Compartidas conmigo', ruta: '/compartidos', vacio: 'Todavía nadie te compartió una publicación.' },
+  { clave: 'turnos', texto: 'Mis turnos', ruta: '/appointments/mine', vacio: 'Todavía no reservaste ningún turno.' },
 ];
+
+// Un turno se puede cancelar si está confirmado y todavía no pasó
+function sePuedeCancelar(t) {
+  return t.status === 'confirmed' && new Date(`${t.appointment_date}T${t.appointment_time}:00`) > new Date();
+}
 
 function Perfil() {
   const { token, user } = useSelector((state) => state.auth);
 
   const [pestania, setPestania] = useState(PESTANIAS[0]);
-  const [posts, setPosts] = useState([]);
+  const [datos, setDatos] = useState([]); // publicaciones o turnos, según la pestaña
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
 
@@ -25,17 +31,17 @@ function Perfil() {
     const cargar = async () => {
       setCargando(true);
       setError(null);
-      setPosts([]);
+      setDatos([]);
       try {
         const response = await axios.get(`${API}${pestania.ruta}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!cancelado) {
-          setPosts(response.data);
+          setDatos(response.data);
         }
       } catch (err) {
         if (!cancelado) {
-          setError(err.response?.data?.error || 'No se pudieron cargar las publicaciones');
+          setError(err.response?.data?.error || 'No se pudieron cargar los datos');
         }
       } finally {
         if (!cancelado) {
@@ -50,6 +56,19 @@ function Perfil() {
       cancelado = true;
     };
   }, [pestania, token]);
+
+  const cancelarTurno = async (id) => {
+    if (!window.confirm('¿Cancelar este turno?')) return;
+    try {
+      await axios.patch(`${API}/appointments/${id}/cancel`, {}, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      // Lo marcamos como cancelado en la lista sin volver a pedirla
+      setDatos(datos.map((t) => (t.id === id ? { ...t, status: 'cancelled' } : t)));
+    } catch (err) {
+      alert(err.response?.data?.error || 'No se pudo cancelar el turno');
+    }
+  };
 
   if (!user) {
     return null;
@@ -74,13 +93,31 @@ function Perfil() {
 
       {cargando && <p>Cargando...</p>}
       {error && <p className="mensaje-error">{error}</p>}
-      {!cargando && !error && posts.length === 0 && <p>{pestania.vacio}</p>}
+      {!cargando && !error && datos.length === 0 && <p>{pestania.vacio}</p>}
 
-      <div className="grilla-posts">
-        {posts.map((p) => (
-          <PostCard key={p.id + '-' + (p.compartido_por || '')} post={p} />
-        ))}
-      </div>
+      {pestania.clave === 'turnos' ? (
+        <ul className="lista-turnos">
+          {datos.map((t) => (
+            <li key={t.id} className={t.status === 'cancelled' ? 'turno-cancelado' : ''}>
+              <span className="servicio-nombre">{t.appointment_date} · {t.appointment_time} hs</span>
+              <span className="servicio-desc">
+                {t.service} con {t.barber} — {t.sede}
+              </span>
+              {sePuedeCancelar(t) ? (
+                <button className="boton boton-borde" onClick={() => cancelarTurno(t.id)}>Cancelar</button>
+              ) : (
+                <span className="etiqueta">{t.status === 'cancelled' ? 'Cancelado' : 'Pasado'}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="grilla-posts">
+          {datos.map((p) => (
+            <PostCard key={p.id + '-' + (p.compartido_por || '')} post={p} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

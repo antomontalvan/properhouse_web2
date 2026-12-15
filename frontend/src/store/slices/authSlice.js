@@ -20,7 +20,7 @@ function leerSesionGuardada() {
       token,
       user: { id: datos.id, email: datos.email, role: datos.role, name: localStorage.getItem('name') },
     };
-  } catch (error) {
+  } catch {
     return { token: null, user: null };
   }
 }
